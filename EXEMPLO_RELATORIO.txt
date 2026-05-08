@@ -1,0 +1,110 @@
+AuditoriaLocal - Relatorio local de auditoria AutoLISP/AutoCAD
+Escopo: leitura local via AutoLISP; sem alteracao de registro, variaveis ou configuracoes.
+
+## Ambiente AutoCAD
+- LOGINNAME: USUARIO_EXEMPLO
+- ACADVER: 24.3s
+- ACADPREFIX: C:\Program Files\Autodesk\AutoCAD 2025\Support\
+- ROAMABLEROOTPREFIX: C:\Users\USUARIO_EXEMPLO\AppData\Roaming\Autodesk\AutoCAD 2025\
+- LOCALROOTPREFIX: C:\Users\USUARIO_EXEMPLO\AppData\Local\Autodesk\AutoCAD 2025\
+- TEMPPREFIX: C:\Users\USUARIO_EXEMPLO\AppData\Local\Temp\
+- DWGPREFIX: C:\Projetos\Exemplo\
+- DWGNAME: desenho_exemplo.dwg
+
+## Seguranca AutoCAD
+- SECURELOAD: 1
+- TRUSTEDPATHS: C:\Program Files\Autodesk\AutoCAD 2025\Support;Z:\Compartilhado\AutoCAD\...
+- LEGACYCODESEARCH: 1
+- ACADLSPASDOC: 1
+- SECUREREMOTEACCESS: 0
+- LISPSYS: 1
+
+## Windows Registry coletado
+- RaizesDoRegistry:
+  - HKEY_CLASSES_ROOT:
+    - Quantidade: 1200
+  - HKEY_CURRENT_USER:
+    - Quantidade: 18
+  - HKEY_LOCAL_MACHINE:
+    - Quantidade: 9
+  - HKEY_USERS:
+    - Quantidade: 5
+  - HKEY_CURRENT_CONFIG:
+    - Quantidade: 2
+- RunMRU:
+  - a: cmd
+  - b: notepad
+  - MRUList: ba
+- TypedPaths:
+  - url1: C:\Projetos\Exemplo
+  - url2: Z:\Compartilhado
+- Proxy:
+  - ProxyEnable: 0
+  - ProxyServer: <nil>
+  - ProxyOverride: <nil>
+  - AutoConfigURL: <nil>
+- UnidadesMapeadas:
+  - (Z \\SERVIDOR_EXEMPLO\Compartilhado DOMINIO_EXEMPLO\USUARIO_EXEMPLO Microsoft Windows Network)
+- ContasMicrosoft:
+  - usuario.exemplo@dominio.local
+- PUID:
+  - (usuario.exemplo@dominio.local <PUID_SANITIZADO>)
+- CID:
+  - (usuario.exemplo@dominio.local <CID_SANITIZADO>)
+- DominioUsuario: DOMINIO_EXEMPLO
+
+## Pastas locais e unidades mapeadas
+- Usuario: USUARIO_EXEMPLO
+- PerfilUsuario: C:\Users\USUARIO_EXEMPLO
+- Desktop:
+  - .
+  - ..
+  - Atalhos
+  - Projetos
+- Downloads:
+  - .
+  - ..
+  - instalador_exemplo.exe
+- Documentos:
+  - .
+  - ..
+  - documento_exemplo.docx
+- Imagens:
+  - .
+  - ..
+- ProgramFiles:
+  - Autodesk
+  - Microsoft Office
+- DiscoC:
+  - Program Files
+  - Users
+  - Windows
+- DiscoD: <nil>
+- UnidadesMapeadas:
+  - (Z Projetos Bibliotecas Scripts)
+
+## Pontos de carregamento AutoLISP
+- acad.lsp: C:\Users\USUARIO_EXEMPLO\AppData\Roaming\Autodesk\AutoCAD 2025\Support\acad.lsp
+- acaddoc.lsp: <nil>
+- acadlt.lsp: <nil>
+- acadltdoc.lsp: <nil>
+- acad.rx: C:\Program Files\Autodesk\AutoCAD 2025\Support\acad.rx
+
+## Caminhos avaliados
+- C:\Program Files\Autodesk\AutoCAD 2025\Support
+- Z:\Compartilhado\AutoCAD\...
+- C:\Projetos\Exemplo\
+- C:\Users\USUARIO_EXEMPLO\AppData\Roaming\Autodesk\AutoCAD 2025\Support\
+
+## Arquivos carregaveis pelo AutoCAD
+- (Caminho C:\Program Files\Autodesk\AutoCAD 2025\Support Arquivos (acad.rx exemplo.arx))
+- (Caminho Z:\Compartilhado\AutoCAD\... Arquivos (biblioteca.vlx rotina.fas utilitario.lsp))
+- (Caminho C:\Projetos\Exemplo\ Arquivos (levantamento.scr apoio.lsp))
+
+## Resumo de riscos locais
+- [ALTO] LEGACYCODESEARCH - Legacy code search esta ativado; revise a ordem e os locais de carregamento.
+- [ALTO] TRUSTEDPATHS - TrustedPath recursivo: Z:\Compartilhado\AutoCAD\...
+- [ALTO] TRUSTEDPATHS - TrustedPath em rede ou drive mapeado: Z:\Compartilhado\AutoCAD\...
+- [MEDIO] SECURELOAD - SECURELOAD esta em modo permissivo com aviso; revise se o ambiente exige bloqueio mais forte.
+- [MEDIO] ACADLSPASDOC - acad.lsp pode ser carregado a cada desenho; revise a necessidade operacional.
+- [INFO] Observacao - Exemplo ficticio e sanitizado para documentacao no GitHub.
