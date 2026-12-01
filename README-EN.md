@@ -279,32 +279,97 @@ Main project documentation in English.
 
 ---
 
-## Defensive recommendations
+## Mitigation and detection
 
-- Review `SECURELOAD` and use a restrictive configuration.
-- Keep `TRUSTEDPATHS` minimal, specific, and controlled.
-- Avoid recursive or network-based trusted paths when not required.
-- Review `LEGACYCODESEARCH`.
-- Review `ACADLSPASDOC`.
-- Control who can load `.lsp`, `.fas`, `.vlx`, `.arx`, and similar files.
-- Monitor AutoLISP script loading and execution.
-- Use AppLocker, WDAC, EDR, and filesystem permissions when applicable.
-- Avoid granting standard users write permission to trusted directories.
-- Treat blocking `regedit.exe` as a tool restriction, not as a complete Windows Registry access boundary.
+This section shows how to reduce the attack surface demonstrated by the PoC and how a defensive team can spot misuse. No single control is enough: AutoCAD's security variables only work if the user cannot change the trusted paths themselves.
 
----
+### 1. AutoCAD hardening
 
-## Possible detection points
+| Variable / option | Recommended value | Why |
+|---|---|---|
+| `SECURELOAD` | `2` (or at least `1`) | `2` loads executables (`.lsp`, `.fas`, `.vlx`, `.mnl`, `.arx`, `.dll`...) **only** from trusted locations. `1` (default) warns before loading from other locations, but the user can accept the warning. `0` disables the protection and should never be used. |
+| `TRUSTEDPATHS` | Minimal list of specific folders | Every listed path is an entry point. Avoid the `\...` suffix (recursively includes subfolders), generic network shares, and any folder inside the user profile. |
+| `LEGACYCODESEARCH` | `0` | Stops AutoCAD from searching the startup folder and the open drawing's folder for executables. This blocks the classic scenario of an `acaddoc.lsp` shipped alongside a `.dwg`. |
+| `ACADLSPASDOC` | `0` | With `0`, `acad.lsp` loads only in the session's first drawing. With `1`, it runs in every drawing opened, which multiplies the effect of a tampered `acad.lsp`. |
+| `/safemode` startup switch | Use on workstations that only view or receive external drawings | Starts AutoCAD without loading executable code. |
 
-Some points that defensive teams may evaluate:
+Deployment recommendations:
 
-- Loading `.lsp` files outside expected corporate directories.
-- AutoCAD loading scripts from temporary paths, user profile folders, or network shares.
-- Frequent changes to `TRUSTEDPATHS`.
-- Trusted paths that are writable by standard users.
-- Creation or modification of AutoLISP files in startup directories.
-- Unusual interaction between authorized processes and sensitive Registry keys.
-- CAD automations being executed outside the user's expected workflow.
+- Distribute these values through a corporate profile (`.arg` file or Autodesk deployment package) and reapply them via GPO/logon script, instead of relying on each workstation's manual setup.
+- These values usually live in the AutoCAD profile in the user's Registry (`HKCU\Software\Autodesk\AutoCAD\<version>\<product>\Profiles\<profile>\Variables`). Since users can change their own `HKCU`, treat periodic reapplication and monitoring (section 3) as part of the control.
+- Check exact names and values in Autodesk's documentation for the version in use.
+
+### 2. Filesystem and execution control
+
+- **Trusted paths must be read-only for standard users.** If a user can write to a folder listed in `TRUSTEDPATHS`, `SECURELOAD = 2` protects nothing.
+- Keep the default permissions on the install folders under `Program Files`, which AutoCAD implicitly treats as trusted.
+- Keep corporate files (`acad.lsp`, `acaddoc.lsp`, `.mnl`, `.fas`, `.vlx`) in a single controlled repository, writable only by the CAD/IT team, with a recorded reference hash.
+- Use AppLocker/WDAC and filesystem permissions to limit what the `acad.exe` process and the user can write and execute.
+- Control who can load `.lsp`, `.fas`, `.vlx`, `.arx`, `.dll` (via `NETLOAD`), `.dvb`, and `.scr` scripts.
+- Treat blocking `regedit.exe` as a tool restriction, not as a Registry access boundary: the PoC reads the Registry with native AutoLISP functions, without using `regedit`.
+- Teach users to be suspicious of `acad*.lsp`, `acaddoc*.lsp`, or `.mnl` files received alongside third-party drawings.
+
+### 3. Detection
+
+| Source | Event | What to look for |
+|---|---|---|
+| Sysmon | ID 11 (FileCreate) | Creation or modification of `acad.lsp`, `acaddoc.lsp`, `*.mnl`, `*.fas`, `*.vlx` outside the corporate repository, especially in user profiles, temp folders, project folders, and network shares. |
+| Sysmon | ID 13 (RegistryEvent – value set) | Changes to `TRUSTEDPATHS`, `SECURELOAD`, `LEGACYCODESEARCH`, or `ACADLSPASDOC` in AutoCAD profiles. |
+| Sysmon | ID 12/13 | `acad.exe` creating or changing keys outside `Software\Autodesk`, such as `...\CurrentVersion\Run`, `RunOnce`, policies, or file associations. This is the kind of write the `labs/` lab demonstrates. |
+| Sysmon | ID 1 (ProcessCreate) | Child processes of `acad.exe` such as `cmd.exe`, `powershell.exe`, `wscript.exe`, `mshta.exe`, `rundll32.exe`. The PoC does not do this, but a malicious script would. |
+| Sysmon | ID 3 (NetworkConnect) | `acad.exe` connecting to destinations other than Autodesk services and the expected license/file servers. |
+| Windows Security | 4657 / 4663 (requires SACL) | Value changes and access to sensitive Registry keys and AutoCAD trusted folders. |
+| Inventory / EDR | Hash and path | Differences between AutoLISP files found on workstations and the corporate reference. |
+
+Example Sysmon configuration fragment (adapt to your `sysmonconfig` and test before deploying):
+
+~~~xml
+<RuleGroup name="AutoLISP" groupRelation="or">
+  <FileCreate onmatch="include">
+    <TargetFilename condition="end with">\acad.lsp</TargetFilename>
+    <TargetFilename condition="end with">\acaddoc.lsp</TargetFilename>
+    <TargetFilename condition="end with">.mnl</TargetFilename>
+    <TargetFilename condition="end with">.fas</TargetFilename>
+    <TargetFilename condition="end with">.vlx</TargetFilename>
+  </FileCreate>
+  <RegistryEvent onmatch="include">
+    <TargetObject condition="end with">\TRUSTEDPATHS</TargetObject>
+    <TargetObject condition="end with">\SECURELOAD</TargetObject>
+    <TargetObject condition="end with">\LEGACYCODESEARCH</TargetObject>
+    <TargetObject condition="end with">\ACADLSPASDOC</TargetObject>
+    <Image condition="end with">\acad.exe</Image>
+  </RegistryEvent>
+  <ProcessCreate onmatch="include">
+    <ParentImage condition="end with">\acad.exe</ParentImage>
+  </ProcessCreate>
+</RuleGroup>
+~~~
+
+The `Image ... \acad.exe` rule under `RegistryEvent` is broad and noisy. To cut the noise, exclude `Software\Autodesk` and keep only writes outside that tree.
+
+### 4. Inventory and hunting
+
+Read-only PowerShell example to inventory auto-load files outside install folders and hash them for comparison:
+
+~~~powershell
+$roots = @("$env:USERPROFILE", "$env:APPDATA\Autodesk", "\\server\projects")
+$names = 'acad.lsp','acaddoc.lsp','acad.fas','acaddoc.fas','acad.vlx','acaddoc.vlx','*.mnl'
+
+Get-ChildItem -Path $roots -Recurse -File -Include $names -ErrorAction SilentlyContinue |
+  Select-Object FullName, Length, LastWriteTime,
+    @{ n = 'SHA256'; e = { (Get-FileHash $_.FullName -Algorithm SHA256).Hash } } |
+  Export-Csv .\autolisp_inventory.csv -NoTypeInformation -Encoding UTF8
+~~~
+
+Adjust `$roots` to the environment's project folders and shares. The report the PoC generates (`AuditoriaLocal_Relatorio.txt`) also works as a checklist for a workstation's configuration.
+
+### 5. Responding to an unexpected file
+
+1. Preserve the file and record its hash, path, owner, and timestamp before removing it.
+2. Search for the same hash or name on other workstations, project folders, and shares. AutoLISP malware has spread by copying `acaddoc.lsp` into drawing folders, as in the ACAD/Medre.A case (ESET, 2012).
+3. Review `TRUSTEDPATHS`, `SECURELOAD`, and the affected user's `Run`/`RunOnce` keys.
+4. Check network connections and child processes of `acad.exe` during that period.
+5. Fix the root cause: a writable trusted folder, a permissive `SECURELOAD`, or `LEGACYCODESEARCH = 1`.
 
 ---
 
@@ -332,6 +397,10 @@ Do not use this material on third-party systems without authorization.
 - Autodesk: Windows Registry functions for AutoLISP
 - Autodesk: `SECURELOAD`
 - Autodesk: `TRUSTEDPATHS`
+- Autodesk: `LEGACYCODESEARCH`
+- Autodesk: `ACADLSPASDOC`
+- Microsoft Sysinternals: Sysmon
+- ESET: ACAD/Medre.A (2012)
 - Microsoft Learn: Disable Registry Editing Tools
 - Microsoft / The Old New Thing: blocking registry editing tools is not a complete Registry access boundary
 
